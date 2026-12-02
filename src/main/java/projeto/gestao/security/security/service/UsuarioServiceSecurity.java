@@ -1,4 +1,5 @@
 package projeto.gestao.security.security.service;
+
 import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -17,75 +18,50 @@ import projeto.gestao.security.security.dto.UsuarioAutenticacaoResponse;
 @Service
 public class UsuarioServiceSecurity implements UserDetailsService {
 
-    private final RestClient restClient;
-    private final PerfilClient perfilClient;
-    
+	private final RestClient restClient;
+	private final PerfilClient perfilClient;
 
-    public UsuarioServiceSecurity(
-            @LoadBalanced RestClient.Builder builder,
-            @Value("${internal.service.token}") String token,
-            PerfilClient perfilClient) {
+	public UsuarioServiceSecurity(@LoadBalanced RestClient.Builder builder,
+			@Value("${internal.service.token}") String token, PerfilClient perfilClient) {
 
-        this.restClient = builder.clone()
-                .baseUrl("http://usuario")
-                .defaultHeader("X-Internal-Token", token)
-                .build();
+		this.restClient = builder.clone().baseUrl("http://usuario").defaultHeader("X-Internal-Token", token).build();
 
-        this.perfilClient = perfilClient;
-    }
+		this.perfilClient = perfilClient;
+	}
 
-    @Override
-    public UserDetails loadUserByUsername(String cpf)
-            throws UsernameNotFoundException {
+	@Override
+	public UserDetails loadUserByUsername(String cpf) throws UsernameNotFoundException {
 
-        UsuarioAutenticacaoResponse usuario;
+		UsuarioAutenticacaoResponse usuario;
 
-        try {
+		try {
 
-            usuario = restClient.get()
-                    .uri(
-                        "/api/internal/usuarios/autenticacao/{cpf}",
-                        cpf
-                    )
-                    .retrieve()
-                    .body(UsuarioAutenticacaoResponse.class);
+			usuario = restClient.get().uri("/api/internal/usuarios/autenticacao/{cpf}", cpf).retrieve()
+					.body(UsuarioAutenticacaoResponse.class);
 
-        } catch (RestClientResponseException e) {
+		} catch (RestClientResponseException e) {
 
-            if (e.getStatusCode().value() == 404) {
+			if (e.getStatusCode().value() == 404) {
 
-                throw new UsernameNotFoundException(
-                    "USUÁRIO NÃO ENCONTRADO"
-                );
-            }
+				throw new UsernameNotFoundException("USUÁRIO NÃO ENCONTRADO");
+			}
 
-            throw e;
-        }
+			throw e;
+		}
 
-        if (usuario == null) {
+		if (usuario == null) {
 
-            throw new UsernameNotFoundException(
-                "USUÁRIO NÃO ENCONTRADO"
-            );
-        }
+			throw new UsernameNotFoundException("USUÁRIO NÃO ENCONTRADO");
+		}
 
-        // BUSCAR PERFIS NO MICROSSERVIÇO PERFIL
-        Set<String> perfis = perfilClient.buscarPerfis(
-            usuario.idUsuario()
-        );
+		// BUSCAR PERFIS NO MICROSSERVIÇO PERFIL
+		//Set<String> perfis = perfilClient.buscarPerfis(usuario.idUsuario());
+		Set<String> perfis = Set.of();
+		// CONVERTER PERFIS EM AUTHORITIES
+		String[] authorities = perfis.stream().map(perfil -> perfil.startsWith("ROLE_") ? perfil : "ROLE_" + perfil)
+				.toArray(String[]::new);
 
-        // CONVERTER PERFIS EM AUTHORITIES
-        String[] authorities = perfis.stream()
-                .map(perfil -> perfil.startsWith("ROLE_")
-                    ? perfil
-                    : "ROLE_" + perfil)
-                .toArray(String[]::new);
-
-        return User.builder()
-                .username(usuario.cpf())
-                .password(usuario.senhaHash())
-                .disabled(!usuario.ativo())
-                .authorities(authorities)
-                .build();
-    }
+		return User.builder().username(usuario.cpf()).password(usuario.senhaHash()).disabled(!usuario.ativo())
+				.authorities(authorities).build();
+	}
 }
