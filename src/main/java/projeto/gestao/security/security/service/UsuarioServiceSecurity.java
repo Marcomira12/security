@@ -54,12 +54,19 @@ public class UsuarioServiceSecurity implements UserDetailsService {
 			throw new UsernameNotFoundException("USUÁRIO NÃO ENCONTRADO");
 		}
 
-		// BUSCAR PERFIS NO MICROSSERVIÇO PERFIL
-		//Set<String> perfis = perfilClient.buscarPerfis(usuario.idUsuario());
-		Set<String> perfis = Set.of();
+		Set<String> perfis = perfilClient.buscarPerfis(
+		        usuario.idUsuario());
 		// CONVERTER PERFIS EM AUTHORITIES
-		String[] authorities = perfis.stream().map(perfil -> perfil.startsWith("ROLE_") ? perfil : "ROLE_" + perfil)
-				.toArray(String[]::new);
+		System.out.println("PERFIS RECEBIDOS: " + perfis);
+
+		String[] authorities = perfis.stream()
+		    .map(perfil -> perfil.startsWith("ROLE_")
+		        ? perfil
+		        : "ROLE_" + perfil)
+		    .toArray(String[]::new);
+
+		System.out.println("AUTHORITIES: " +
+		    java.util.Arrays.toString(authorities));
 
 		return User.builder().username(usuario.cpf()).password(usuario.senhaHash()).disabled(!usuario.ativo())
 				.authorities(authorities).build();
